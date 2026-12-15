@@ -1,6 +1,12 @@
 name: Grow Git Bonsai
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - README.md
+      - .github/workflows/bonsai.yml
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:

@@ -2,9 +2,9 @@
 
 <img src="./assets/vine.gif" width="100%" alt="Animated sakura vines and butterflies"/>
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=30&duration=2500&pause=1200&color=84CF65&center=true&vCenter=true&width=600&height=65&lines=hello%2C+i+am+adi." alt="hello, i am adi."/>
+<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=30&duration=2500&pause=1200&color=A3B18A&center=true&vCenter=true&width=600&height=65&lines=hello%2C+i+am+adi." alt="hello, i am adi."/>
 
-<p><sub>COMPUTER ENGINEERING · AI APPLICATIONS · SOFTWARE · CYBERSECURITY</sub></p>
+<p><sub>cozy dev</sub></p>
 <p><i>building things, breaking things, learning along the way.</i></p>
 
 </div>
@@ -17,25 +17,25 @@
 
 <h3>things i like to grow</h3>
 
-- **Applied AI & LLM systems**
+- **React & full-stack development**
 
-  RAG pipelines, LLM-powered applications, and automation.
+  Building complete web applications, polished interfaces, APIs, and backend systems.
 
-- **Cybersecurity**
+- **Python & applied AI**
 
-  Security analysis, threat intelligence, and web application security.
+  LLM-powered applications, RAG pipelines, intelligent tools, and automation.
 
-- **Software engineering**
+- **Cybersecurity & security tools**
 
-  Full-stack development, backend systems, APIs, and databases.
+  Security analysis, threat intelligence, and practical tools for safer applications.
 
-- **Machine learning & data analysis**
+- **Flutter & mobile development**
 
-  Applied ML, model development, and data-driven problem solving.
+  Cross-platform apps, thoughtful mobile experiences, and connected features.
 
-- **Open source development**
+- **Data analytics**
 
-  Contributing, debugging, and building practical features.
+  Exploring datasets, building useful insights, and data-driven problem solving.
 
 </td>
 <td width="43%" align="center" valign="middle">
@@ -59,14 +59,14 @@
 <h3>tools in my garden</h3>
 
 <div align="center">
-  <img src="https://cdn.simpleicons.org/python/59AB4E" width="40" height="40" alt="Python"/>
-  <img src="https://cdn.simpleicons.org/javascript/59AB4E" width="40" height="40" alt="JavaScript"/>
+  <img src="https://cdn.simpleicons.org/python/A3B18A" width="40" height="40" alt="Python"/>
+  <img src="https://cdn.simpleicons.org/javascript/A3B18A" width="40" height="40" alt="JavaScript"/>
   <img src="./assets/sql.svg" width="40" height="40" alt="SQL"/>
-  <img src="https://cdn.simpleicons.org/html5/59AB4E" width="40" height="40" alt="HTML5"/>
-  <img src="https://cdn.simpleicons.org/css/59AB4E" width="40" height="40" alt="CSS3"/>
-  <img src="https://cdn.simpleicons.org/react/59AB4E" width="40" height="40" alt="React"/>
-  <img src="https://cdn.simpleicons.org/flask/59AB4E" width="40" height="40" alt="Flask"/>
-  <img src="https://cdn.simpleicons.org/tensorflow/59AB4E" width="40" height="40" alt="TensorFlow"/>
+  <img src="https://cdn.simpleicons.org/html5/A3B18A" width="40" height="40" alt="HTML5"/>
+  <img src="https://cdn.simpleicons.org/css/A3B18A" width="40" height="40" alt="CSS3"/>
+  <img src="https://cdn.simpleicons.org/react/A3B18A" width="40" height="40" alt="React"/>
+  <img src="https://cdn.simpleicons.org/flask/A3B18A" width="40" height="40" alt="Flask"/>
+  <img src="https://cdn.simpleicons.org/tensorflow/A3B18A" width="40" height="40" alt="TensorFlow"/>
 </div>
 
 <br/>
