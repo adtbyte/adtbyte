@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wide Bottom Pixel Art Garden & Butterflies</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: transparent;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: auto;
+      max-height: 100vh;
+      background-color: transparent;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas"></canvas>
+
+  <script>
+    /**
+     * 512x128 Full-Width Bottom-Anchored Pixel-Art Garden & Butterflies
+     * - Organically scattered blossoms, buds, wildflowers, and berries across the entire width.
+     * - Crisp 1px pixel grid with detailed multi-frame butterflies, fireflies, and sakura petals.
+     */
+    (function () {
+      const GRID_W = 512;
+      const GRID_H = 128;
+      const MAX_COMMITS_FOR_FULL_WIDTH = 40;
+      const MAX_GARDEN_SLOTS = 64;
+
+      const displayCanvas = document.getElementById('sceneCanvas');
+      const displayCtx = displayCanvas.getContext('2d');
+
+      const bufferCanvas = document.createElement('canvas');
+      const ctx = bufferCanvas.getContext('2d', { willReadFrequently: true });
+
+      const staticCanvas = document.createElement('canvas');
+      const sCtx = staticCanvas.getContext('2d', { willReadFrequently: true });
+
+      const state = {
+        gustForce: 0,
+        time: 0,
+        lastFrame: performance.now(),
+        commits: 40,
+        openIssues: 16,
+        closedIssues: 42,
+        visualCommits: 40
+      };
+
+      const PALETTE = {
+        leafOutline: '#09170f',
+        leafAbyss: '#0c1f14',
+        leafDeep: '#143320',
+        leafDark: '#1f4d2e',
+        leafMid: '#2e6e3c',
+        leafLight: '#479448',
+        leafLime: '#6ab856',
+        leafTip: '#8cd468',
+
+        pinkOutline: '#5c1433',
+        pinkDeep: '#9e2a58',
+        pinkDark: '#cf4c7e',
+        pinkMid: '#f282ab',
+        pinkLight: '#ffb8d2',
+        pinkBlush: '#ffe3ee',
+
+        creamOutline: '#6b5344',
+        creamShadow: '#cbb8a9',
+        creamMid: '#f5e8d8',
+        creamLight: '#fffaf2',
+
+        skyOutline: '#1d4473',
+        skyMid: '#5ea8ff',
+        skyLight: '#b3dcff',
+
+        berryOutline: '#4a0910',
+        berryDark: '#8c1622',
+        berryRed: '#d92638',
+        berryHighlight: '#ff5c6c',
+        goldPollen: '#f7b936',
+
+        budCalyxDark: '#184226',
+        budCalyxLight: '#3d8242',
+        budTipDeep: '#a61c4c',
+        budTipMid: '#e6457a',
+        budTipLight: '#ff94b8',
+
+        bfOutline: '#1a0f14',
+        bfBody: '#362129',
+        bfAntenna: '#52343f',
+        monarchDark: '#b83e12',
+        monarchMid: '#f2781b',
+        monarchLight: '#ffc038',
+        monarchSpec: '#fff3a8',
+        morphoDark: '#194a94',
+        morphoMid: '#368ce8',
+        morphoLight: '#7ac7ff',
+        morphoSpec: '#d6f2ff',
+        sakuraBfDark: '#9e2458',
+        sakuraBfMid: '#e6558c',
+        sakuraBfLight: '#ff99c2',
+        sakuraBfSpec: '#ffe3ef'
+      };
+
+      function px(targetCtx, x, y, color) {
+        const ix = Math.round(x);
+        const iy = Math.round(y);
+        if (ix < 0 || ix >= GRID_W || iy < 0 || iy >= GRID_H) return;
+        targetCtx.fillStyle = color;
+        targetCtx.fillRect(ix, iy, 1, 1);
+      }
+
+      function hash2D(x, y) {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+        return n - Math.floor(n);
+      }
+
+      function getFoliageTop(x) {
+        const wave =
+          Math.sin(x * 0.11) * 2.2 +
+          Math.cos(x * 0.27 + 1.1) * 1.7 +
+          Math.sin(x * 0.55) * 1.0;
+
+        const leftMound = Math.exp(-Math.pow((x - 75) / 48, 2)) * 11;
+        const rightMound = Math.exp(-Math.pow((x - (GRID_W - 75)) / 48, 2)) * 11;
+        const rawHeight = 19 + wave + leftMound + rightMound;
+        return Math.round(GRID_H - Math.max(4, rawHeight));
+      }
+
+      // Golden-ratio quasi-random distribution across the entire 512px width
+      // so flowers and buds spread evenly from edge to edge without clumping
+      const GARDEN_SLOTS = (() => {
+        const slots = [];
+        const goldenRatio = 0.61803398875;
+        let u = 0.27;
+
+        for (let i = 0; i < MAX_GARDEN_SLOTS; i++) {
+          u = (u + goldenRatio) % 1;
+          const x = Math.round(12 + u * (GRID_W - 24));
+          const topY = getFoliageTop(x);
+          const depthFrac = 0.22 + hash2D(x, i * 13) * 0.62;
+          const y = Math.round(
+            Math.max(topY + 4, Math.min(GRID_H - 5, topY + (GRID_H - topY) * depthFrac))
+          );
+
+          const rSize = hash2D(i * 7, x);
+          const rKind = hash2D(x, i * 11);
+          slots.push({
+            x,
+            y,
+            size: rSize < 0.34 ? 'large' : rSize < 0.7 ? 'medium' : 'small',
+            kind: rKind < 0.52 ? 'pink' : rKind < 0.8 ? 'cream' : 'sky'
+          });
+        }
+        return slots;
+      })();
+
+      function buildStaticScene() {
+        bufferCanvas.width = GRID_W;
+        bufferCanvas.height = GRID_H;
+        staticCanvas.width = GRID_W;
+        staticCanvas.height = GRID_H;
+
+        sCtx.clearRect(0, 0, GRID_W, GRID_H);
+        drawFooterGarden();
+      }
+
+      function drawFooterGarden() {
+        const halfGrid = Math.floor(GRID_W / 2);
+        const commitProgress = Math.min(1, Math.max(0, state.visualCommits / MAX_COMMITS_FOR_FULL_WIDTH));
+        const maxReach = Math.round(commitProgress * halfGrid);
+
+        const bushSpots = [];
+
+        if (maxReach > 0) {
+          for (let x = 0; x < GRID_W; x++) {
+            const distFromCenter = Math.abs(x - halfGrid);
+            if (distFromCenter > maxReach) continue;
+
+            const edgeFade = Math.min(1, (maxReach - distFromCenter + 8) / 12);
+            const baseTop = getFoliageTop(x);
+            const foliageTop = Math.round(GRID_H - Math.max(4, (GRID_H - baseTop) * edgeFade));
+
+            for (let y = foliageTop; y < GRID_H; y++) {
+              const depth = (y - foliageTop) / Math.max(1, GRID_H - foliageTop);
+              const n = hash2D(x * 0.85, y * 0.85);
+
+              let col = PALETTE.leafMid;
+              if (y === foliageTop) {
+                col = n > 0.42 ? PALETTE.leafLime : PALETTE.leafLight;
+                if (n > 0.85) col = PALETTE.leafTip;
+              } else if (y === foliageTop + 1) {
+                col = n > 0.35 ? PALETTE.leafLight : PALETTE.leafMid;
+              } else if (depth < 0.35) {
+                col = n > 0.62 ? PALETTE.leafLight : n > 0.22 ? PALETTE.leafMid : PALETTE.leafDark;
+              } else if (depth < 0.72) {
+                col = n > 0.58 ? PALETTE.leafMid : n > 0.2 ? PALETTE.leafDark : PALETTE.leafDeep;
+              } else {
+                col = n > 0.55 ? PALETTE.leafDark : n > 0.18 ? PALETTE.leafDeep : PALETTE.leafAbyss;
+              }
+
+              px(sCtx, x, y, col);
+            }
+
+            // Crisp 1px pixel-art top outline & leaf tips
+            if (foliageTop > 1 && foliageTop < GRID_H) {
+              px(sCtx, x, foliageTop - 1, PALETTE.leafOutline);
+              if (hash2D(x, 77) > 0.62 && edgeFade > 0.4) {
+                px(sCtx, x, foliageTop - 1, PALETTE.leafLight);
+                px(sCtx, x, foliageTop - 2, PALETTE.leafOutline);
+                if (hash2D(x, 91) > 0.7) {
+                  const tx = x + (hash2D(x, 12) > 0.5 ? 1 : -1);
+                  px(sCtx, tx, foliageTop - 2, PALETTE.leafLime);
+                  px(sCtx, tx, foliageTop - 3, PALETTE.leafOutline);
+                }
+              }
+            }
+
+            if (x % 7 === 0 && edgeFade > 0.45) {
+              bushSpots.push({ x, topY: foliageTop });
+            }
+          }
+
+          bushSpots.forEach((spot, i) => {
+            const h = hash2D(spot.x, i * 19);
+            const leafY = spot.topY + Math.round(3 + h * 9);
+            if (leafY < GRID_H - 3) {
+              drawLeafCluster(sCtx, spot.x, leafY, h > 0.5 ? 1 : -1);
+            }
+          });
+        }
+
+        // Blooming flowers spread organically across the entire garden
+        const closedCount = Math.min(MAX_GARDEN_SLOTS, state.closedIssues);
+        const placed = [];
+
+        for (let i = 0; i < closedCount; i++) {
+          const slot = GARDEN_SLOTS[i];
+          if (Math.abs(slot.x - halfGrid) > maxReach - 4) continue;
+
+          // Keep a clean minimum distance between blooms so they never overlap into blobs
+          const tooClose = placed.some(
+            (p) => Math.hypot(p.x - slot.x, p.y - slot.y) < 11
+          );
+          if (tooClose) continue;
+          placed.push(slot);
+
+          if (slot.size === 'small') {
+            drawSmallFlower(sCtx, slot.x, slot.y, slot.kind);
+          } else {
+            drawLeafCluster(sCtx, slot.x - 4, slot.y + 2, -1);
+            drawLeafCluster(sCtx, slot.x + 4, slot.y + 2, 1);
+            if (slot.kind === 'cream') {
+              drawCreamBlossom(sCtx, slot.x, slot.y);
+            } else if (slot.kind === 'sky') {
+              drawSmallFlower(sCtx, slot.x, slot.y, 'sky');
+            } else {
+              drawSakuraBlossom(sCtx, slot.x, slot.y, slot.size === 'large');
+            }
+          }
+        }
+
+        // Unopened flower buds rising naturally along the upper grass edge
+        const openCount = Math.min(MAX_GARDEN_SLOTS - closedCount, state.openIssues);
+        for (let j = 0; j < openCount; j++) {
+          const slot = GARDEN_SLOTS[closedCount + j];
+          if (Math.abs(slot.x - halfGrid) > maxReach - 4) continue;
+
+          const topY = getFoliageTop(slot.x);
+          const budY = topY + 2;
+          const tooClose = placed.some(
+            (p) => Math.hypot(p.x - slot.x, p.y - budY) < 9
+          );
+          if (tooClose) continue;
+          placed.push({ x: slot.x, y: budY });
+
+          drawFlowerBud(sCtx, slot.x, budY);
+        }
+
+        // Scattered small wildflowers & crimson berries with organic jitter (no uniform grid)
+        for (let i = 0; i < 24; i++) {
+          const rx = Math.round(14 + ((i * 21.3 + hash2D(i, 3) * 14) % (GRID_W - 28)));
+          if (Math.abs(rx - halfGrid) > maxReach - 4) continue;
+
+          const topY = getFoliageTop(rx);
+          const ry = Math.round(topY + 4 + hash2D(rx, i * 5) * Math.max(4, GRID_H - topY - 8));
+          const tooClose = placed.some((p) => Math.hypot(p.x - rx, p.y - ry) < 8);
+          if (tooClose) continue;
+          placed.push({ x: rx, y: ry });
+
+          if (i % 3 === 0) {
+            drawBerry(sCtx, rx, ry);
+          } else {
+            const kinds = ['pink', 'cream', 'sky'];
+            drawSmallFlower(sCtx, rx, ry, kinds[i % 3]);
+          }
+        }
+      }
+
+      function drawLeafCluster(targetCtx, cx, cy, dir) {
+        px(targetCtx, cx, cy, PALETTE.leafDark);
+        px(targetCtx, cx + dir, cy, PALETTE.leafMid);
+        px(targetCtx, cx, cy - 1, PALETTE.leafMid);
+        px(targetCtx, cx + dir, cy - 1, PALETTE.leafLight);
+        px(targetCtx, cx + dir * 2, cy - 2, PALETTE.leafLime);
+        px(targetCtx, cx - dir, cy + 1, PALETTE.leafDeep);
+      }
+
+      function drawSakuraBlossom(targetCtx, cx, cy, large) {
+        if (large) {
+          const outer = [
+            [0, -3], [-1, -3], [1, -3],
+            [-3, -1], [-3, 0], [-2, -2],
+            [3, -1], [3, 0], [2, -2],
+            [-2, 2], [-2, 3], [-1, 3],
+            [2, 2], [2, 3], [1, 3]
+          ];
+          outer.forEach(([dx, dy]) => {
+            px(targetCtx, cx + dx, cy + dy - 1, PALETTE.pinkOutline);
+            px(targetCtx, cx + dx, cy + dy + 1, PALETTE.pinkOutline);
+            px(targetCtx, cx + dx - 1, cy + dy, PALETTE.pinkOutline);
+            px(targetCtx, cx + dx + 1, cy + dy, PALETTE.pinkOutline);
+          });
+          outer.forEach(([dx, dy]) => px(targetCtx, cx + dx, cy + dy, PALETTE.pinkMid));
+
+          const inner = [
+            [0, -2], [-2, -1], [2, -1], [-1, 2], [1, 2],
+            [-1, -1], [1, -1], [-1, 1], [1, 1]
+          ];
+          inner.forEach(([dx, dy]) => px(targetCtx, cx + dx, cy + dy, PALETTE.pinkLight));
+
+          px(targetCtx, cx, cy - 2, PALETTE.pinkBlush);
+          px(targetCtx, cx - 2, cy, PALETTE.pinkBlush);
+          px(targetCtx, cx + 2, cy, PALETTE.pinkBlush);
+
+          px(targetCtx, cx, cy - 1, PALETTE.pinkDark);
+          px(targetCtx, cx - 1, cy, PALETTE.pinkDark);
+          px(targetCtx, cx + 1, cy, PALETTE.pinkDark);
+          px(targetCtx, cx, cy + 1, PALETTE.pinkDeep);
+          px(targetCtx, cx, cy, PALETTE.goldPollen);
+        } else {
+          const fill = [
+            [0, -2], [-2, 0], [2, 0], [-1, 2], [1, 2],
+            [-1, -1], [1, -1], [-1, 1], [1, 1]
+          ];
+          fill.forEach(([dx, dy]) => {
+            px(targetCtx, cx + dx, cy + dy - 1, PALETTE.pinkOutline);
+            px(targetCtx, cx + dx, cy + dy + 1, PALETTE.pinkOutline);
+            px(targetCtx, cx + dx - 1, cy + dy, PALETTE.pinkOutline);
+            px(targetCtx, cx + dx + 1, cy + dy, PALETTE.pinkOutline);
+          });
+          px(targetCtx, cx, cy - 2, PALETTE.pinkLight);
+          px(targetCtx, cx - 2, cy, PALETTE.pinkLight);
+          px(targetCtx, cx + 2, cy, PALETTE.pinkLight);
+          px(targetCtx, cx - 1, cy + 2, PALETTE.pinkMid);
+          px(targetCtx, cx + 1, cy + 2, PALETTE.pinkMid);
+          px(targetCtx, cx - 1, cy - 1, PALETTE.pinkMid);
+          px(targetCtx, cx + 1, cy - 1, PALETTE.pinkMid);
+          px(targetCtx, cx - 1, cy + 1, PALETTE.pinkDark);
+          px(targetCtx, cx + 1, cy + 1, PALETTE.pinkDark);
+          px(targetCtx, cx, cy, PALETTE.goldPollen);
+        }
+      }
+
+      function drawCreamBlossom(targetCtx, cx, cy) {
+        const petals = [
+          [0, -2], [-1, -2], [1, -2],
+          [-2, -1], [-2, 0], [2, -1], [2, 0],
+          [-1, 2], [1, 2], [-2, 1], [2, 1]
+        ];
+        petals.forEach(([dx, dy]) => {
+          px(targetCtx, cx + dx, cy + dy - 1, PALETTE.creamOutline);
+          px(targetCtx, cx + dx, cy + dy + 1, PALETTE.creamOutline);
+          px(targetCtx, cx + dx - 1, cy + dy, PALETTE.creamOutline);
+          px(targetCtx, cx + dx + 1, cy + dy, PALETTE.creamOutline);
+        });
+        petals.forEach(([dx, dy]) => px(targetCtx, cx + dx, cy + dy, PALETTE.creamMid));
+        px(targetCtx, cx, cy - 2, PALETTE.creamLight);
+        px(targetCtx, cx - 2, cy, PALETTE.creamLight);
+        px(targetCtx, cx + 2, cy, PALETTE.creamLight);
+        px(targetCtx, cx, cy + 2, PALETTE.creamShadow);
+        px(targetCtx, cx - 1, cy, PALETTE.pinkMid);
+        px(targetCtx, cx + 1, cy, PALETTE.pinkMid);
+        px(targetCtx, cx, cy - 1, PALETTE.pinkMid);
+        px(targetCtx, cx, cy + 1, PALETTE.pinkDark);
+        px(targetCtx, cx, cy, PALETTE.goldPollen);
+      }
+
+      function drawSmallFlower(targetCtx, cx, cy, kind) {
+        let outline = PALETTE.pinkOutline;
+        let light = PALETTE.pinkLight;
+        let mid = PALETTE.pinkMid;
+
+        if (kind === 'cream') {
+          outline = PALETTE.creamOutline;
+          light = PALETTE.creamLight;
+          mid = PALETTE.creamMid;
+        } else if (kind === 'sky') {
+          outline = PALETTE.skyOutline;
+          light = PALETTE.skyLight;
+          mid = PALETTE.skyMid;
+        }
+
+        px(targetCtx, cx, cy - 2, outline);
+        px(targetCtx, cx - 2, cy, outline);
+        px(targetCtx, cx + 2, cy, outline);
+        px(targetCtx, cx, cy + 2, outline);
+        px(targetCtx, cx - 1, cy - 1, outline);
+        px(targetCtx, cx + 1, cy - 1, outline);
+        px(targetCtx, cx - 1, cy + 1, outline);
+        px(targetCtx, cx + 1, cy + 1, outline);
+
+        px(targetCtx, cx, cy - 1, light);
+        px(targetCtx, cx - 1, cy, light);
+        px(targetCtx, cx + 1, cy, mid);
+        px(targetCtx, cx, cy + 1, mid);
+        px(targetCtx, cx, cy, PALETTE.goldPollen);
+      }
+
+      function drawFlowerBud(targetCtx, cx, cy) {
+        px(targetCtx, cx, cy + 3, PALETTE.leafOutline);
+        px(targetCtx, cx, cy + 2, PALETTE.budCalyxDark);
+        px(targetCtx, cx - 1, cy + 1, PALETTE.leafOutline);
+        px(targetCtx, cx + 1, cy + 1, PALETTE.leafOutline);
+        px(targetCtx, cx, cy + 1, PALETTE.budCalyxLight);
+        px(targetCtx, cx - 2, cy, PALETTE.budCalyxLight);
+        px(targetCtx, cx + 2, cy, PALETTE.budCalyxLight);
+
+        px(targetCtx, cx - 2, cy - 1, PALETTE.pinkOutline);
+        px(targetCtx, cx + 2, cy - 1, PALETTE.pinkOutline);
+        px(targetCtx, cx - 1, cy, PALETTE.budTipDeep);
+        px(targetCtx, cx + 1, cy, PALETTE.budTipDeep);
+        px(targetCtx, cx, cy, PALETTE.budTipMid);
+        px(targetCtx, cx - 1, cy - 1, PALETTE.budTipMid);
+        px(targetCtx, cx + 1, cy - 1, PALETTE.budTipMid);
+        px(targetCtx, cx, cy - 1, PALETTE.budTipLight);
+        px(targetCtx, cx, cy - 2, PALETTE.budTipLight);
+        px(targetCtx, cx, cy - 3, PALETTE.pinkOutline);
+      }
+
+      function drawBerry(targetCtx, cx, cy) {
+        px(targetCtx, cx, cy - 1, PALETTE.berryOutline);
+        px(targetCtx, cx + 1, cy - 1, PALETTE.berryOutline);
+        px(targetCtx, cx - 1, cy, PALETTE.berryOutline);
+        px(targetCtx, cx + 2, cy, PALETTE.berryOutline);
+        px(targetCtx, cx - 1, cy + 1, PALETTE.berryOutline);
+        px(targetCtx, cx + 2, cy + 1, PALETTE.berryOutline);
+        px(targetCtx, cx, cy + 2, PALETTE.berryOutline);
+        px(targetCtx, cx + 1, cy + 2, PALETTE.berryOutline);
+
+        px(targetCtx, cx, cy, PALETTE.berryHighlight);
+        px(targetCtx, cx + 1, cy, PALETTE.berryRed);
+        px(targetCtx, cx, cy + 1, PALETTE.berryRed);
+        px(targetCtx, cx + 1, cy + 1, PALETTE.berryDark);
+      }
+
+      // Detailed Pixel-Art Butterflies
+      const BUTTERFLY_SPRITES_LARGE = {
+        open: [
+          'O...A.A...O',
+          'OLLLODDOLLO',
+          'OLSLDBDBSLO',
+          'OMMLDBDMMMO',
+          '.ODDOBODDO.',
+          '.OMMM.MMMO.',
+          '..OOO.OOO..'
+        ],
+        mid: [
+          '..A.A..',
+          '.OLODLO',
+          '.OSDBSO',
+          '.OMDBMO',
+          '..OBO..',
+          '..OMO..',
+          '...O...'
+        ],
+        closed: [
+          '..A.A',
+          '.OLDO',
+          '.OSDO',
+          '.OMBO',
+          '..BO.',
+          '..MO.'
+        ]
+      };
+
+      const BUTTERFLY_SPRITES_SMALL = {
+        open: [
+          '.A.A.',
+          'OLBLO',
+          'OMBMO',
+          '.O.O.'
+        ],
+        mid: [
+          '.A.A.',
+          'OLBLO',
+          '.OBO.',
+          '..O..'
+        ],
+        closed: [
+          '.A.',
+          'OLO',
+          'OBO',
+          '.O.'
+        ]
+      };
+
+      const BUTTERFLY_THEMES = {
+        monarch: {
+          D: PALETTE.monarchDark,
+          M: PALETTE.monarchMid,
+          L: PALETTE.monarchLight,
+          S: PALETTE.monarchSpec
+        },
+        morpho: {
+          D: PALETTE.morphoDark,
+          M: PALETTE.morphoMid,
+          L: PALETTE.morphoLight,
+          S: PALETTE.morphoSpec
+        },
+        sakura: {
+          D: PALETTE.sakuraBfDark,
+          M: PALETTE.sakuraBfMid,
+          L: PALETTE.sakuraBfLight,
+          S: PALETTE.sakuraBfSpec
+        }
+      };
+
+      function drawButterfly(targetCtx, x, y, flapPhase, themeKey, flipX, large) {
+        const flap = Math.sin(flapPhase);
+        const set = large ? BUTTERFLY_SPRITES_LARGE : BUTTERFLY_SPRITES_SMALL;
+        let sprite = set.open;
+        if (flap < -0.35) sprite = set.closed;
+        else if (flap < 0.3) sprite = set.mid;
+
+        const theme = BUTTERFLY_THEMES[themeKey];
+        const h = sprite.length;
+        const w = sprite[0].length;
+        const startX = Math.round(x - Math.floor(w / 2));
+        const startY = Math.round(y - Math.floor(h / 2));
+
+        for (let row = 0; row < h; row++) {
+          const line = sprite[row];
+          for (let col = 0; col < w; col++) {
+            const srcCol = flipX ? w - 1 - col : col;
+            const ch = line[srcCol];
+            if (ch === '.') continue;
+
+            let color = PALETTE.bfOutline;
+            if (ch === 'B') color = PALETTE.bfBody;
+            else if (ch === 'A') color = PALETTE.bfAntenna;
+            else if (theme[ch]) color = theme[ch];
+
+            px(targetCtx, startX + col, startY + row, color);
+          }
+        }
+      }
+
+      const butterflies = [
+        { baseX: 44, baseY: 72, ampX: 30, ampY: 16, speed: 0.92, flapSpeed: 13.0, phase: 0.2, theme: 'sakura', large: true },
+        { baseX: 118, baseY: 84, ampX: 38, ampY: 15, speed: 0.80, flapSpeed: 11.5, phase: 2.0, theme: 'monarch', large: true },
+        { baseX: 196, baseY: 78, ampX: 36, ampY: 16, speed: 0.88, flapSpeed: 13.5, phase: 3.9, theme: 'morpho', large: true },
+        { baseX: 274, baseY: 86, ampX: 40, ampY: 14, speed: 0.84, flapSpeed: 12.0, phase: 1.1, theme: 'sakura', large: true },
+        { baseX: 356, baseY: 76, ampX: 36, ampY: 16, speed: 0.90, flapSpeed: 13.2, phase: 4.5, theme: 'monarch', large: true },
+        { baseX: 446, baseY: 70, ampX: 32, ampY: 15, speed: 1.02, flapSpeed: 12.5, phase: 2.7, theme: 'morpho', large: true },
+        { baseX: 82, baseY: 50, ampX: 28, ampY: 16, speed: 1.15, flapSpeed: 15.0, phase: 3.0, theme: 'morpho', large: false },
+        { baseX: 162, baseY: 56, ampX: 30, ampY: 15, speed: 1.10, flapSpeed: 14.5, phase: 5.1, theme: 'monarch', large: false },
+        { baseX: 238, baseY: 48, ampX: 28, ampY: 16, speed: 1.20, flapSpeed: 15.5, phase: 0.8, theme: 'sakura', large: false },
+        { baseX: 318, baseY: 54, ampX: 32, ampY: 15, speed: 1.12, flapSpeed: 14.8, phase: 1.9, theme: 'morpho', large: false },
+        { baseX: 404, baseY: 46, ampX: 28, ampY: 16, speed: 1.18, flapSpeed: 15.2, phase: 3.7, theme: 'sakura', large: false }
+      ];
+
+      const fireflies = Array.from({ length: 28 }, (_, i) => ({
+        baseX: 16 + ((i * 37) % (GRID_W - 32)),
+        baseY: 16 + ((i * 29) % 82),
+        ampX: 6 + (i % 8),
+        ampY: 4 + ((i * 2) % 6),
+        speed: 0.75 + (i % 5) * 0.22,
+        phase: i * 1.4,
+        warm: i % 3 === 0
+      }));
+
+      const sakuraPetals = Array.from({ length: 24 }, (_, i) => ({
+        x: (i * 23 + 12) % GRID_W,
+        y: (i * 11) % 100,
+        vy: 6.5 + (i % 4) * 2.0,
+        vx: -3.2 - (i % 3) * 1.5,
+        swayPhase: i * 0.9,
+        bright: i % 2 === 0
+      }));
+
+      function renderAtmosphere(t, dt) {
+        sakuraPetals.forEach((p) => {
+          p.y += p.vy * dt;
+          p.x += (p.vx + Math.sin(t * 2.2 + p.swayPhase) * 4.5 + state.gustForce * 24) * dt;
+
+          if (p.y > GRID_H - 14) {
+            p.y = -2;
+            p.x = (p.x + 83) % GRID_W;
+          }
+          if (p.x < 0) p.x += GRID_W;
+          if (p.x >= GRID_W) p.x -= GRID_W;
+
+          const ix = Math.round(p.x);
+          const iy = Math.round(p.y);
+          px(ctx, ix, iy, p.bright ? PALETTE.pinkLight : PALETTE.pinkMid);
+          if (Math.sin(t * 5 + p.swayPhase) > 0) {
+            px(ctx, ix + 1, iy, PALETTE.pinkBlush);
+          }
+        });
+
+        fireflies.forEach((f) => {
+          const fx = Math.round(f.baseX + Math.sin(t * f.speed + f.phase) * f.ampX);
+          const fy = Math.round(f.baseY + Math.cos(t * f.speed * 0.8 + f.phase) * f.ampY);
+          const pulse = 0.5 + 0.5 * Math.sin(t * 3.4 + f.phase * 1.9);
+
+          if (pulse > 0.2) {
+            const coreCol = f.warm
+              ? `rgba(255, 232, 133, ${(0.35 + pulse * 0.65).toFixed(2)})`
+              : `rgba(195, 245, 155, ${(0.35 + pulse * 0.65).toFixed(2)})`;
+            const haloCol = f.warm
+              ? `rgba(255, 175, 55, ${(pulse * 0.25).toFixed(2)})`
+              : `rgba(140, 220, 120, ${(pulse * 0.22).toFixed(2)})`;
+
+            ctx.fillStyle = coreCol;
+            ctx.fillRect(fx, fy, 1, 1);
+
+            if (pulse > 0.65) {
+              ctx.fillStyle = haloCol;
+              ctx.fillRect(fx - 1, fy, 1, 1);
+              ctx.fillRect(fx + 1, fy, 1, 1);
+              ctx.fillRect(fx, fy - 1, 1, 1);
+              ctx.fillRect(fx, fy + 1, 1, 1);
+            }
+          }
+        });
+
+        butterflies.forEach((b) => {
+          const arg = t * b.speed + b.phase;
+          const bx = b.baseX + Math.sin(arg) * b.ampX + state.gustForce * 16;
+          const vx = Math.cos(arg);
+          const by =
+            b.baseY +
+            Math.cos(arg * 1.55) * b.ampY +
+            Math.sin(t * b.flapSpeed + b.phase) * 1.1;
+
+          drawButterfly(
+            ctx,
+            bx,
+            by,
+            t * b.flapSpeed + b.phase,
+            b.theme,
+            vx < 0,
+            b.large
+          );
+        });
+      }
+
+      function resizeCanvas() {
+        const vw = window.innerWidth;
+        const scale = Math.max(1, Math.round(vw / GRID_W));
+        displayCanvas.width = GRID_W * scale;
+        displayCanvas.height = GRID_H * scale;
+        displayCtx.imageSmoothingEnabled = false;
+      }
+
+      function triggerGust(impulse = 0.24) {
+        state.gustForce = impulse * 2.5;
+      }
+
+      function animate(now) {
+        const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+        state.lastFrame = now;
+        state.time += dt;
+
+        if (Math.abs(state.commits - state.visualCommits) > 0.05) {
+          state.visualCommits += (state.commits - state.visualCommits) * Math.min(1, dt * 8);
+          buildStaticScene();
+        }
+
+        state.gustForce *= 0.94;
+
+        ctx.clearRect(0, 0, GRID_W, GRID_H);
+        ctx.drawImage(staticCanvas, 0, 0);
+        renderAtmosphere(state.time, dt);
+
+        displayCtx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
+        displayCtx.imageSmoothingEnabled = false;
+        displayCtx.drawImage(
+          bufferCanvas,
+          0, 0, GRID_W, GRID_H,
+          0, 0, displayCanvas.width, displayCanvas.height
+        );
+
+        requestAnimationFrame(animate);
+      }
+
+      displayCanvas.addEventListener('click', () => {
+        triggerGust((Math.random() > 0.5 ? 1 : -1) * 0.22);
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('commits')) {
+        state.commits = Math.max(0, parseInt(params.get('commits'), 10) || 0);
+        state.visualCommits = state.commits;
+      }
+      if (params.has('open')) {
+        state.openIssues = Math.max(0, parseInt(params.get('open'), 10) || 0);
+      }
+      if (params.has('closed')) {
+        state.closedIssues = Math.max(0, parseInt(params.get('closed'), 10) || 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      window.onload = function () {
+        buildStaticScene();
+        resizeCanvas();
+        state.lastFrame = performance.now();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

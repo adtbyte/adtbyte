@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delicate Sakura Vine Pixel Art Frame</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: transparent;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: auto;
+      max-height: 100vh;
+      background-color: transparent;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas"></canvas>
+
+  <script>
+    /**
+     * 512x192 Delicate Creeping Vine & Sakura Frame
+     * - Continuous, unbroken creeping vines weaving seamlessly across the entire top width
+     *   and cascading down both corners.
+     */
+    (function () {
+      const GRID_W = 512;
+      const GRID_H = 192;
+      const MAX_COMMITS_FOR_FULL_WIDTH = 40;
+
+      const displayCanvas = document.getElementById('sceneCanvas');
+      const displayCtx = displayCanvas.getContext('2d');
+
+      const bufferCanvas = document.createElement('canvas');
+      const ctx = bufferCanvas.getContext('2d', { willReadFrequently: true });
+
+      const staticCanvas = document.createElement('canvas');
+      const sCtx = staticCanvas.getContext('2d', { willReadFrequently: true });
+
+      const state = {
+        gustForce: 0,
+        time: 0,
+        lastFrame: performance.now(),
+        commits: 40,
+        openIssues: 12,
+        closedIssues: 36,
+        visualCommits: 40
+      };
+
+      const PALETTE = {
+        stemDark: '#173d21',
+        stemMid: '#286333',
+        stemLight: '#3f8a46',
+        leafDeep: '#1d4d27',
+        leafMid: '#367d3c',
+        leafLight: '#59ab4e',
+        leafTip: '#84cf65',
+
+        pinkDeep: '#b83264',
+        pinkMid: '#eb6393',
+        pinkLight: '#ff9ec0',
+        pinkBlush: '#ffd6e5',
+        goldCenter: '#ffd24c',
+        amberCenter: '#d9861c',
+
+        whiteShadow: '#d9cfc5',
+        whiteMid: '#f7f2eb',
+        whiteLight: '#ffffff',
+
+        goldDeep: '#c77a14',
+        goldMid: '#f5b327',
+        goldLight: '#ffe066',
+
+        bfOutline: '#1a0f14',
+        bfBody: '#362129',
+        bfAntenna: '#52343f',
+        monarchDark: '#b83e12',
+        monarchMid: '#f2781b',
+        monarchLight: '#ffc038',
+        monarchSpec: '#fff3a8',
+        morphoDark: '#194a94',
+        morphoMid: '#368ce8',
+        morphoLight: '#7ac7ff',
+        morphoSpec: '#d6f2ff',
+        sakuraBfDark: '#9e2458',
+        sakuraBfMid: '#e6558c',
+        sakuraBfLight: '#ff99c2',
+        sakuraBfSpec: '#ffe3ef'
+      };
+
+      function px(targetCtx, x, y, color) {
+        const ix = Math.round(x);
+        const iy = Math.round(y);
+        if (ix < 0 || ix >= GRID_W || iy < 0 || iy >= GRID_H) return;
+        targetCtx.fillStyle = color;
+        targetCtx.fillRect(ix, iy, 1, 1);
+      }
+
+      function plotFineCurve(targetCtx, points, stemCol, highlightCol, leafEvery, leafFlip = 1) {
+        for (let i = 0; i < points.length - 1; i++) {
+          const [x0, y0] = points[i];
+          const [x1, y1] = points[i + 1];
+          const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const x = Math.round(x0 + (x1 - x0) * t);
+            const y = Math.round(y0 + (y1 - y0) * t);
+            px(targetCtx, x, y, (x + y) % 3 === 0 ? highlightCol : stemCol);
+          }
+
+          if (leafEvery > 0 && i > 0 && i < points.length - 1 && i % leafEvery === 0) {
+            const [lx, ly] = points[i];
+            const dx = x1 - x0;
+            const dy = y1 - y0;
+            const side = ((i / leafEvery) % 2 === 0 ? 1 : -1) * leafFlip;
+
+            if (Math.abs(dx) >= Math.abs(dy)) {
+              drawDelicateLeaf(targetCtx, lx, ly + side, dx >= 0 ? 1 : -1, side);
+            } else {
+              drawDelicateLeaf(targetCtx, lx + side, ly, side, dy >= 0 ? 1 : -1);
+            }
+          }
+        }
+      }
+
+      function drawDelicateLeaf(targetCtx, cx, cy, dirX, dirY) {
+        px(targetCtx, cx, cy, PALETTE.leafDeep);
+        px(targetCtx, cx + dirX, cy, PALETTE.leafMid);
+        px(targetCtx, cx, cy + dirY, PALETTE.leafMid);
+        px(targetCtx, cx + dirX, cy + dirY, PALETTE.leafLight);
+        px(targetCtx, cx + dirX * 2, cy + dirY, PALETTE.leafLight);
+        px(targetCtx, cx + dirX * 2, cy + dirY * 2, PALETTE.leafTip);
+      }
+
+      function drawLargeSakura(targetCtx, cx, cy) {
+        const outer = [
+          [-1, -4], [0, -4], [1, -4],
+          [-4, -1], [-4, 0], [-4, 1],
+          [4, -1], [4, 0], [4, 1],
+          [-3, 3], [-2, 4], [-1, 4],
+          [3, 3], [2, 4], [1, 4],
+          [-3, -3], [3, -3]
+        ];
+        outer.forEach(([dx, dy]) => px(targetCtx, cx + dx, cy + dy, PALETTE.pinkMid));
+
+        const mid = [
+          [-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3],
+          [-3, -2], [-2, -2], [-1, -2], [1, -2], [2, -2], [3, -2],
+          [-3, -1], [-2, -1], [2, -1], [3, -1],
+          [-3, 0], [-2, 0], [2, 0], [3, 0],
+          [-3, 1], [-2, 1], [2, 1], [3, 1],
+          [-2, 2], [-1, 2], [1, 2], [2, 2],
+          [-2, 3], [-1, 3], [1, 3], [2, 3]
+        ];
+        mid.forEach(([dx, dy]) => px(targetCtx, cx + dx, cy + dy, PALETTE.pinkLight));
+
+        px(targetCtx, cx, cy - 3, PALETTE.pinkBlush);
+        px(targetCtx, cx - 3, cy - 1, PALETTE.pinkBlush);
+        px(targetCtx, cx + 3, cy - 1, PALETTE.pinkBlush);
+
+        px(targetCtx, cx, cy - 2, PALETTE.pinkDeep);
+        px(targetCtx, cx - 1, cy - 1, PALETTE.pinkDeep);
+        px(targetCtx, cx + 1, cy - 1, PALETTE.pinkDeep);
+        px(targetCtx, cx - 1, cy + 1, PALETTE.pinkDeep);
+        px(targetCtx, cx + 1, cy + 1, PALETTE.pinkDeep);
+        px(targetCtx, cx, cy + 2, PALETTE.pinkDeep);
+
+        px(targetCtx, cx, cy - 1, PALETTE.goldCenter);
+        px(targetCtx, cx - 1, cy, PALETTE.goldCenter);
+        px(targetCtx, cx + 1, cy, PALETTE.goldCenter);
+        px(targetCtx, cx, cy + 1, PALETTE.amberCenter);
+        px(targetCtx, cx, cy, PALETTE.whiteLight);
+      }
+
+      function drawMediumBlossom(targetCtx, cx, cy, kind) {
+        let deep = PALETTE.pinkDeep;
+        let mid = PALETTE.pinkMid;
+        let light = PALETTE.pinkLight;
+        let center = PALETTE.goldCenter;
+
+        if (kind === 'white') {
+          deep = PALETTE.whiteShadow;
+          mid = PALETTE.whiteMid;
+          light = PALETTE.whiteLight;
+          center = PALETTE.goldCenter;
+        } else if (kind === 'gold') {
+          deep = PALETTE.goldDeep;
+          mid = PALETTE.goldMid;
+          light = PALETTE.goldLight;
+          center = PALETTE.amberCenter;
+        }
+
+        const petals = [
+          [-1, -2], [1, -2],
+          [-2, -1], [-1, -1], [1, -1], [2, -1],
+          [-2, 0], [2, 0],
+          [-2, 1], [-1, 1], [1, 1], [2, 1],
+          [-1, 2], [1, 2]
+        ];
+        petals.forEach(([dx, dy]) => {
+          const col = dy < 0 ? light : dy === 0 ? mid : deep;
+          px(targetCtx, cx + dx, cy + dy, col);
+        });
+        px(targetCtx, cx, cy - 1, mid);
+        px(targetCtx, cx, cy + 1, deep);
+        px(targetCtx, cx, cy, center);
+      }
+
+      function drawTinyBlossom(targetCtx, cx, cy, kind) {
+        const col = kind === 'white' ? PALETTE.whiteLight : PALETTE.pinkLight;
+        const shade = kind === 'white' ? PALETTE.whiteShadow : PALETTE.pinkMid;
+        px(targetCtx, cx, cy - 1, col);
+        px(targetCtx, cx - 1, cy, col);
+        px(targetCtx, cx + 1, cy, shade);
+        px(targetCtx, cx, cy + 1, shade);
+        px(targetCtx, cx, cy, PALETTE.goldCenter);
+      }
+
+      function sampleSineArc(x0, x1, y0, y1, sag, step = 4) {
+        const pts = [];
+        const span = x1 - x0;
+        const count = Math.max(2, Math.round(Math.abs(span) / step));
+        for (let i = 0; i <= count; i++) {
+          const t = i / count;
+          const x = Math.round(x0 + span * t);
+          const y = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag);
+          pts.push([x, y]);
+        }
+        return pts;
+      }
+
+      function buildStaticScene() {
+        bufferCanvas.width = GRID_W;
+        bufferCanvas.height = GRID_H;
+        staticCanvas.width = GRID_W;
+        staticCanvas.height = GRID_H;
+
+        sCtx.clearRect(0, 0, GRID_W, GRID_H);
+
+        const progress = Math.min(1, Math.max(0, state.visualCommits / MAX_COMMITS_FOR_FULL_WIDTH));
+        if (progress <= 0) return;
+
+        // 1. Continuous full-width weaving garlands across the middle (no center gap)
+        const centerSwagLeft = sampleSineArc(188, 268, 12, 14, 18, 3);
+        const centerSwagRight = sampleSineArc(244, 323, 14, 12, 18, 3);
+        const centerUpper = sampleSineArc(196, 315, 8, 8, 13, 3);
+        const centerCrest = sampleSineArc(220, 291, 16, 16, -7, 3);
+
+        plotFineCurve(sCtx, centerSwagLeft, PALETTE.stemMid, PALETTE.stemLight, 3, 1);
+        plotFineCurve(sCtx, centerSwagRight, PALETTE.stemMid, PALETTE.stemLight, 3, -1);
+        plotFineCurve(sCtx, centerUpper, PALETTE.stemDark, PALETTE.stemMid, 3, 1);
+        plotFineCurve(sCtx, centerCrest, PALETTE.stemMid, PALETTE.stemLight, 3, -1);
+
+        // 2. Symmetrical side garlands & cascading corner vines
+        [-1, 1].forEach((side) => {
+          const toX = (offsetFromEdge) =>
+            side === -1 ? offsetFromEdge : GRID_W - 1 - offsetFromEdge;
+
+          const arch1 = sampleSineArc(toX(24), toX(128), 16, 22, 24, 3);
+          const arch2 = sampleSineArc(toX(108), toX(206), 14, 18, 22, 3);
+          const upper1 = sampleSineArc(toX(42), toX(154), 10, 12, 16, 3);
+          const upper2 = sampleSineArc(toX(136), toX(224), 8, 11, 14, 3);
+
+          plotFineCurve(sCtx, arch1, PALETTE.stemMid, PALETTE.stemLight, 3, -side);
+          plotFineCurve(sCtx, arch2, PALETTE.stemMid, PALETTE.stemLight, 3, side);
+          plotFineCurve(sCtx, upper1, PALETTE.stemDark, PALETTE.stemMid, 4, side);
+          plotFineCurve(sCtx, upper2, PALETTE.stemMid, PALETTE.stemLight, 4, -side);
+
+          // Delicate trailing tendrils hanging from the top garlands
+          const tendrils = [
+            { x: 64, y0: 26, len: 24, sway: 4 },
+            { x: 96, y0: 36, len: 20, sway: -3 },
+            { x: 138, y0: 28, len: 30, sway: 5 },
+            { x: 172, y0: 32, len: 22, sway: -4 },
+            { x: 222, y0: 26, len: 20, sway: 3 }
+          ];
+          tendrils.forEach((td, idx) => {
+            const pts = [];
+            const bx = toX(td.x);
+            for (let dy = 0; dy <= td.len; dy += 3) {
+              const t = dy / td.len;
+              const cx = Math.round(bx + Math.sin(t * Math.PI * 1.4) * td.sway * side);
+              pts.push([cx, td.y0 + dy]);
+            }
+            plotFineCurve(sCtx, pts, PALETTE.stemMid, PALETTE.stemLight, 2, idx % 2 === 0 ? 1 : -1);
+            const tip = pts[pts.length - 1];
+            drawTinyBlossom(sCtx, tip[0], tip[1] + 1, idx % 2 === 0 ? 'white' : 'pink');
+          });
+
+          // Cascading corner side vines framing left and right borders
+          const outerSide = [
+            [toX(22), 14], [toX(20), 38], [toX(23), 64],
+            [toX(19), 92], [toX(22), 118], [toX(25), 142], [toX(21), 160]
+          ];
+          const innerSide = [
+            [toX(34), 18], [toX(38), 44], [toX(33), 72],
+            [toX(36), 98], [toX(30), 122]
+          ];
+          plotFineCurve(sCtx, outerSide, PALETTE.stemMid, PALETTE.stemLight, 1, side);
+          plotFineCurve(sCtx, innerSide, PALETTE.stemDark, PALETTE.stemMid, 1, -side);
+
+          const endX = toX(21);
+          px(sCtx, endX - side, 161, PALETTE.stemMid);
+          px(sCtx, endX - side * 2, 160, PALETTE.stemLight);
+
+          // Corner lush blossoms
+          drawLargeSakura(sCtx, toX(38), 22);
+          drawLargeSakura(sCtx, toX(35), 46);
+          drawMediumBlossom(sCtx, toX(25), 34, 'white');
+          drawMediumBlossom(sCtx, toX(26), 62, 'pink');
+          drawMediumBlossom(sCtx, toX(31), 78, 'white');
+          drawMediumBlossom(sCtx, toX(28), 96, 'gold');
+
+          // Top garland blooms
+          drawMediumBlossom(sCtx, toX(60), 18, 'white');
+          drawMediumBlossom(sCtx, toX(94), 16, 'pink');
+          drawMediumBlossom(sCtx, toX(116), 20, 'white');
+          drawTinyBlossom(sCtx, toX(138), 26, 'pink');
+          drawMediumBlossom(sCtx, toX(162), 18, 'white');
+          drawTinyBlossom(sCtx, toX(152), 34, 'pink');
+          drawMediumBlossom(sCtx, toX(194), 24, 'pink');
+          drawTinyBlossom(sCtx, toX(236), 28, 'white');
+        });
+
+        // Central sakura blossom right on the joined middle vine
+        drawMediumBlossom(sCtx, 256, 20, 'pink');
+      }
+
+      // ============================================================
+      // DETAILED PIXEL-ART BUTTERFLIES
+      // ============================================================
+      const BUTTERFLY_SPRITES_LARGE = {
+        open: [
+          'O...A.A...O',
+          'OLLLODDOLLO',
+          'OLSLDBDBSLO',
+          'OMMLDBDMMMO',
+          '.ODDOBODDO.',
+          '.OMMM.MMMO.',
+          '..OOO.OOO..'
+        ],
+        mid: [
+          '..A.A..',
+          '.OLODLO',
+          '.OSDBSO',
+          '.OMDBMO',
+          '..OBO..',
+          '..OMO..',
+          '...O...'
+        ],
+        closed: [
+          '..A.A',
+          '.OLDO',
+          '.OSDO',
+          '.OMBO',
+          '..BO.',
+          '..MO.'
+        ]
+      };
+
+      const BUTTERFLY_SPRITES_SMALL = {
+        open: [
+          '.A.A.',
+          'OLBLO',
+          'OMBMO',
+          '.O.O.'
+        ],
+        mid: [
+          '.A.A.',
+          'OLBLO',
+          '.OBO.',
+          '..O..'
+        ],
+        closed: [
+          '.A.',
+          'OLO',
+          'OBO',
+          '.O.'
+        ]
+      };
+
+      const BUTTERFLY_THEMES = {
+        monarch: {
+          D: PALETTE.monarchDark,
+          M: PALETTE.monarchMid,
+          L: PALETTE.monarchLight,
+          S: PALETTE.monarchSpec
+        },
+        morpho: {
+          D: PALETTE.morphoDark,
+          M: PALETTE.morphoMid,
+          L: PALETTE.morphoLight,
+          S: PALETTE.morphoSpec
+        },
+        sakura: {
+          D: PALETTE.sakuraBfDark,
+          M: PALETTE.sakuraBfMid,
+          L: PALETTE.sakuraBfLight,
+          S: PALETTE.sakuraBfSpec
+        }
+      };
+
+      function drawButterfly(targetCtx, x, y, flapPhase, themeKey, flipX, large) {
+        const flap = Math.sin(flapPhase);
+        const set = large ? BUTTERFLY_SPRITES_LARGE : BUTTERFLY_SPRITES_SMALL;
+        let sprite = set.open;
+        if (flap < -0.35) sprite = set.closed;
+        else if (flap < 0.3) sprite = set.mid;
+
+        const theme = BUTTERFLY_THEMES[themeKey];
+        const h = sprite.length;
+        const w = sprite[0].length;
+        const startX = Math.round(x - Math.floor(w / 2));
+        const startY = Math.round(y - Math.floor(h / 2));
+
+        for (let row = 0; row < h; row++) {
+          const line = sprite[row];
+          for (let col = 0; col < w; col++) {
+            const srcCol = flipX ? w - 1 - col : col;
+            const ch = line[srcCol];
+            if (ch === '.') continue;
+
+            let color = PALETTE.bfOutline;
+            if (ch === 'B') color = PALETTE.bfBody;
+            else if (ch === 'A') color = PALETTE.bfAntenna;
+            else if (theme[ch]) color = theme[ch];
+
+            px(targetCtx, startX + col, startY + row, color);
+          }
+        }
+      }
+
+      const butterflies = [
+        { baseX: 76, baseY: 64, ampX: 24, ampY: 16, speed: 0.92, flapSpeed: 13.0, phase: 0.2, theme: 'sakura', large: true },
+        { baseX: 158, baseY: 54, ampX: 28, ampY: 14, speed: 0.82, flapSpeed: 11.5, phase: 2.0, theme: 'monarch', large: true },
+        { baseX: 354, baseY: 56, ampX: 28, ampY: 14, speed: 0.88, flapSpeed: 13.5, phase: 3.9, theme: 'morpho', large: true },
+        { baseX: 436, baseY: 66, ampX: 24, ampY: 16, speed: 0.96, flapSpeed: 12.5, phase: 1.3, theme: 'sakura', large: true },
+        { baseX: 112, baseY: 96, ampX: 22, ampY: 18, speed: 1.15, flapSpeed: 15.0, phase: 3.0, theme: 'morpho', large: false },
+        { baseX: 256, baseY: 52, ampX: 26, ampY: 12, speed: 1.05, flapSpeed: 14.5, phase: 5.1, theme: 'sakura', large: false },
+        { baseX: 400, baseY: 98, ampX: 22, ampY: 18, speed: 1.18, flapSpeed: 15.2, phase: 1.8, theme: 'monarch', large: false }
+      ];
+
+      const fireflies = Array.from({ length: 24 }, (_, i) => ({
+        baseX: 28 + ((i * 39) % (GRID_W - 56)),
+        baseY: 20 + ((i * 31) % 145),
+        ampX: 6 + (i % 7),
+        ampY: 4 + ((i * 2) % 6),
+        speed: 0.75 + (i % 5) * 0.22,
+        phase: i * 1.4,
+        warm: i % 3 === 0
+      }));
+
+      const sakuraPetals = Array.from({ length: 18 }, (_, i) => ({
+        x: 24 + ((i * 27) % (GRID_W - 48)),
+        y: 16 + ((i * 15) % 150),
+        vy: 6.0 + (i % 4) * 1.8,
+        vx: -2.8 - (i % 3) * 1.3,
+        swayPhase: i * 0.9,
+        bright: i % 2 === 0
+      }));
+
+      function renderAtmosphere(t, dt) {
+        sakuraPetals.forEach((p) => {
+          p.y += p.vy * dt;
+          p.x += (p.vx + Math.sin(t * 2.2 + p.swayPhase) * 4.0 + state.gustForce * 22) * dt;
+
+          if (p.y > GRID_H - 16) {
+            p.y = 14 + (p.x % 14);
+            p.x = 24 + ((p.x + 83) % (GRID_W - 48));
+          }
+          if (p.x < 16) p.x += GRID_W - 32;
+          if (p.x >= GRID_W - 16) p.x -= GRID_W - 32;
+
+          const ix = Math.round(p.x);
+          const iy = Math.round(p.y);
+          px(ctx, ix, iy, p.bright ? PALETTE.pinkLight : PALETTE.pinkMid);
+          if (Math.sin(t * 5 + p.swayPhase) > 0) {
+            px(ctx, ix + 1, iy, PALETTE.pinkBlush);
+          }
+        });
+
+        fireflies.forEach((f) => {
+          const fx = Math.round(f.baseX + Math.sin(t * f.speed + f.phase) * f.ampX);
+          const fy = Math.round(f.baseY + Math.cos(t * f.speed * 0.8 + f.phase) * f.ampY);
+          const pulse = 0.5 + 0.5 * Math.sin(t * 3.4 + f.phase * 1.9);
+
+          if (pulse > 0.25) {
+            const coreCol = f.warm
+              ? `rgba(255, 232, 133, ${(0.35 + pulse * 0.65).toFixed(2)})`
+              : `rgba(195, 245, 155, ${(0.35 + pulse * 0.65).toFixed(2)})`;
+            const haloCol = f.warm
+              ? `rgba(255, 175, 55, ${(pulse * 0.25).toFixed(2)})`
+              : `rgba(140, 220, 120, ${(pulse * 0.22).toFixed(2)})`;
+
+            ctx.fillStyle = coreCol;
+            ctx.fillRect(fx, fy, 1, 1);
+
+            if (pulse > 0.68) {
+              ctx.fillStyle = haloCol;
+              ctx.fillRect(fx - 1, fy, 1, 1);
+              ctx.fillRect(fx + 1, fy, 1, 1);
+              ctx.fillRect(fx, fy - 1, 1, 1);
+              ctx.fillRect(fx, fy + 1, 1, 1);
+            }
+          }
+        });
+
+        butterflies.forEach((b) => {
+          const arg = t * b.speed + b.phase;
+          const bx = b.baseX + Math.sin(arg) * b.ampX + state.gustForce * 16;
+          const vx = Math.cos(arg);
+          const by =
+            b.baseY +
+            Math.cos(arg * 1.55) * b.ampY +
+            Math.sin(t * b.flapSpeed + b.phase) * 1.1;
+
+          drawButterfly(
+            ctx,
+            bx,
+            by,
+            t * b.flapSpeed + b.phase,
+            b.theme,
+            vx < 0,
+            b.large
+          );
+        });
+      }
+
+      function resizeCanvas() {
+        const vw = window.innerWidth;
+        const scale = Math.max(1, Math.round(vw / GRID_W));
+        displayCanvas.width = GRID_W * scale;
+        displayCanvas.height = GRID_H * scale;
+        displayCtx.imageSmoothingEnabled = false;
+      }
+
+      function triggerGust(impulse = 0.24) {
+        state.gustForce = impulse * 2.5;
+      }
+
+      function animate(now) {
+        const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+        state.lastFrame = now;
+        state.time += dt;
+
+        if (Math.abs(state.commits - state.visualCommits) > 0.05) {
+          state.visualCommits += (state.commits - state.visualCommits) * Math.min(1, dt * 8);
+          buildStaticScene();
+        }
+
+        state.gustForce *= 0.94;
+
+        ctx.clearRect(0, 0, GRID_W, GRID_H);
+        ctx.drawImage(staticCanvas, 0, 0);
+        renderAtmosphere(state.time, dt);
+
+        displayCtx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
+        displayCtx.imageSmoothingEnabled = false;
+        displayCtx.drawImage(
+          bufferCanvas,
+          0, 0, GRID_W, GRID_H,
+          0, 0, displayCanvas.width, displayCanvas.height
+        );
+
+        requestAnimationFrame(animate);
+      }
+
+      displayCanvas.addEventListener('click', () => {
+        triggerGust((Math.random() > 0.5 ? 1 : -1) * 0.22);
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('commits')) {
+        state.commits = Math.max(0, parseInt(params.get('commits'), 10) || 0);
+        state.visualCommits = state.commits;
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      window.onload = function () {
+        buildStaticScene();
+        resizeCanvas();
+        state.lastFrame = performance.now();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

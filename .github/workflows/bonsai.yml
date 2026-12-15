@@ -1,0 +1,28 @@
+name: Grow Git Bonsai
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: git-bonsai
+  cancel-in-progress: false
+
+jobs:
+  grow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out profile repository
+        uses: actions/checkout@v4
+
+      - name: Grow Git Bonsai
+        uses: egorthinks/git-bonsai@v1
+        with:
+          user: adtbyte
+          output-dir: output
+          season: auto
+          commit: true

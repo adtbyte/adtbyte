@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SQL">
+  <g fill="none" stroke="#286333" stroke-width="4" stroke-linejoin="round">
+    <ellipse cx="32" cy="13" rx="22" ry="8" fill="#e8efdf"/>
+    <path d="M10 13v34c0 4.5 9.8 8 22 8s22-3.5 22-8V13" fill="#e8efdf"/>
+    <path d="M10 30c0 4.5 9.8 8 22 8s22-3.5 22-8" stroke="#367d3c"/>
+    <path d="M10 46c0 4.5 9.8 8 22 8s22-3.5 22-8" stroke="#367d3c"/>
+  </g>
+  <path d="M25 24h14M25 30h14" stroke="#b83264" stroke-width="3" stroke-linecap="round"/>
+</svg>
